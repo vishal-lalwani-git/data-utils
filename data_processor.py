@@ -1,3 +1,5 @@
+# This code is to to process the data
+ 
 import csv
 import statistics
 import logging
