@@ -1,5 +1,8 @@
-# This code is to to process the data
-# Adding a comment to test the agent
+# stats_processor.py
+"""
+A utility script to load numbers from CSV, compute statistics,
+and export the results to a JSON file.
+"""
 
 import csv
 import statistics
@@ -7,106 +10,117 @@ import logging
 from typing import List, Dict, Any
 import sys
 import json
+from pathlib import Path
 
 logging.basicConfig(level=logging.INFO)
 
 
 def load_numbers(file_path: str) -> List[float]:
     """
-    Loads numbers from a CSV file.
-    Updates:
-    - handles comma or semicolon separated values
-    - logs number of values loaded
+    Load numbers from a CSV file.
+
+    Improvements:
+    - Uses Path for safer file handling
+    - Handles comma/semicolon-separated values
+    - Ignores blank and invalid entries safely
+    - Better logging messages
     """
+    path = Path(file_path)
+    if not path.exists():
+        logging.error(f"❌ File not found: {file_path}")
+        return []
+
     nums = []
     try:
-        with open(file_path, "r") as f:
+        with path.open("r", encoding="utf-8") as f:
             reader = csv.reader(f)
             for row in reader:
                 for value in row:
-                    # Allow both comma and semicolon separated numbers
                     for part in value.replace(";", ",").split(","):
                         part = part.strip()
-                        if part:
-                            try:
-                                nums.append(float(part))
-                            except ValueError:
-                                logging.warning(f"Skipping non-numeric value: {part}")
-    except FileNotFoundError:
-        logging.error(f"File not found: {file_path}")
+                        if not part:
+                            continue
+                        try:
+                            nums.append(float(part))
+                        except ValueError:
+                            logging.warning(f"⚠️ Skipping non-numeric value: {part}")
+    except Exception as e:
+        logging.error(f"❌ Error reading file: {e}")
         return []
 
-    logging.info(f"Loaded {len(nums)} numbers.")
+    logging.info(f"📥 Loaded {len(nums)} numbers.")
     return nums
 
 
 def get_stats(numbers: List[float], round_digits: int = None) -> Dict[str, Any]:
-    if not numbers:
-        return {
-            "mean": None,
-            "median": None,
-            "stdev": None,
-            "max": None,
-            "min": None
-        }
+    """
+    Compute basic statistics from a list of numbers.
 
-    count = len(numbers)
-    mean_val = statistics.mean(numbers)   # repeated computation (intentional)
-    median_val = statistics.median(numbers)
+    Improvements:
+    - Cleaner, DRY code
+    - Validates input list
+    """
+    if not numbers:
+        return {key: None for key in ["count", "mean", "median", "stdev", "max", "min"]}
 
     stats = {
-        "count": count,
-        "mean": mean_val,
-        "median": median_val,
-        "stdev": statistics.stdev(numbers) if count > 1 else 0,
+        "count": len(numbers),
+        "mean": statistics.mean(numbers),
+        "median": statistics.median(numbers),
+        "stdev": statistics.stdev(numbers) if len(numbers) > 1 else 0.0,
         "max": max(numbers),
-        "min": min(numbers)
+        "min": min(numbers),
     }
 
-    # Optional rounding
     if round_digits is not None:
-        for key in ["mean", "median", "stdev", "max", "min"]:
-            if stats[key] is not None:
-                stats[key] = round(stats[key], round_digits)
+        for k, v in stats.items():
+            if isinstance(v, (int, float)):
+                stats[k] = round(v, round_digits)
 
     return stats
 
 
 def print_stats(stats: Dict[str, Any]) -> None:
-    print("Statistics Report:")
+    """Pretty print statistics."""
+    print("\n📊 Statistics Report:")
     for key, value in stats.items():
         print(f"  {key}: {value}")
 
 
 def save_stats_to_file(stats: Dict[str, Any], output_path: str) -> None:
-    """Save stats to JSON file. (Contains intentional bad practice)."""
+    """
+    Save the computed statistics to a JSON file.
+
+    Improvements:
+    - Uses json.dump instead of json.dumps
+    - Better safety and logging
+    """
     try:
-        with open(output_path, "w") as outfile:
-            # Intentional issue: using json.dumps inside dump
-            outfile.write(json.dumps(stats))
-        logging.info(f"Stats saved to {output_path}")
-    except Exception as e:  # overly broad exception (intentional)
-        logging.error(f"Failed to save stats: {e}")
+        with open(output_path, "w", encoding="utf-8") as outfile:
+            json.dump(stats, outfile, indent=2)
+        logging.info(f"💾 Stats saved to {output_path}")
+    except Exception as e:
+        logging.error(f"❌ Failed to save stats: {e}")
 
 
 def main():
-    # Intentional unused variable
-    unused_flag = True
+    """
+    Main program runner.
+    Improvements:
+    - Removes unused variables
+    - Clear step-by-step logs
+    """
+    logging.info("🚀 Starting statistics processor...")
 
-    logging.info("Starting statistics processor...")
-
-    # Use command line argument or fallback
     file_path = sys.argv[1] if len(sys.argv) > 1 else "numbers.csv"
 
-    data = load_numbers(file_path)
-    stats = get_stats(data, round_digits=2)
+    numbers = load_numbers(file_path)
+    stats = get_stats(numbers, round_digits=2)
 
     print_stats(stats)
-
-    # New feature: Save stats to file
     save_stats_to_file(stats, "stats_output.json")
 
-    logging.info("Processing completed.")
+    logging.info("✅ Processing completed successfully.")
 
 
 if __name__ == "__main__":
